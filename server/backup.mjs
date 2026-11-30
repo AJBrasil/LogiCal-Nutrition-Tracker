@@ -1,10 +1,8 @@
 import { DatabaseSync, backup } from "node:sqlite";
 import { statSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { homedir } from "node:os";
-const source =
-  process.env.LOGICAL_DB ||
-  resolve(homedir(), "Library/Application Support/LogiCal/nutrition.sqlite");
+import { dbPath } from "./config.mjs";
+const source = dbPath;
 const target = process.argv[2];
 if (!target || !statSync(target).isDirectory())
   throw Error("Supply a mounted backup directory");

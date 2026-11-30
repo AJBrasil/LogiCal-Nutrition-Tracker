@@ -4,13 +4,11 @@ import http from "node:http";
 import { mkdirSync, readFileSync, existsSync, createReadStream, statSync } from "node:fs";
 import { resolve, dirname, extname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { homedir } from "node:os";
 import { openStore } from "./store.mjs";
+import { dbPath } from "./config.mjs";
 
 const root = fileURLToPath(new URL("../dist/", import.meta.url));
-const path =
-  process.env.LOGICAL_DB ||
-  resolve(homedir(), "Library/Application Support/LogiCal/nutrition.sqlite");
+const path = dbPath;
 mkdirSync(dirname(path), { recursive: true });
 const store = openStore(path);
 const searchProducts = createProductSearch();

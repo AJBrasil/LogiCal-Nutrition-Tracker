@@ -41,6 +41,7 @@ ios/App/build/
 **/xcshareddata/swiftpm/
 
 # Personal nutrition databases and SQLite sidecar files
+data/
 *.sqlite
 *.sqlite-*
 *.db
