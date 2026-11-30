@@ -98,6 +98,13 @@ export function createProductSearch(fetchProducts = fetch, recoverConnection = p
   };
 }
 
+function round3(value) {
+  if (!Number.isFinite(value)) return 0;
+  const scaled = Number((Math.abs(value) * 1000).toPrecision(12));
+  const rounded = (Math.sign(value) * Math.round(scaled)) / 1000;
+  return Object.is(rounded, -0) ? 0 : rounded;
+}
+
 export function labelFood(product) {
   if (typeof product?.product_name !== "string" || !product.product_name.trim() || !product.code) return null;
   const nutrition = product.nutriments || {};
@@ -116,15 +123,15 @@ export function labelFood(product) {
     const extras = {};
     for (const [field,key] of [["fiber","fiber"],["sugar","sugars"],["sodium","sodium"],["saturatedFat","saturated-fat"]]) {
       const n = value(key);
-      if (n !== undefined) extras[field] = field === "sodium" ? Math.round(n*1000) : n;
+      if (n !== undefined) extras[field] = field === "sodium" ? Math.round(n*1000) : round3(n);
     }
     const liquid = product.nutrition_data_per === "100ml";
     const quantity = Number(product.serving_quantity);
     const grams = basis === "100g" ? (liquid ? undefined : 100)
-      : product.serving_quantity_unit === "g" && Number.isFinite(quantity) && quantity > 0 ? quantity : undefined;
+      : product.serving_quantity_unit === "g" && Number.isFinite(quantity) && quantity > 0 ? round3(quantity) : undefined;
     return {...extras, name:[typeof product.brands === "string" ? product.brands.split(",")[0].trim() : "",product.product_name.trim()].filter(Boolean).join(" "),
       barcode:String(product.code), servingSize:basis === "serving" ? product.serving_size : liquid ? "100 ml" : "100 g",
-      ...(grams == null ? {} : {grams}), calories:Math.round(kcal), protein, carbs, fat, source:"Open Food Facts"};
+      ...(grams == null ? {} : {grams}), calories:Math.round(kcal), protein:round3(protein), carbs:round3(carbs), fat:round3(fat), source:"Open Food Facts"};
   }
   return null;
 }

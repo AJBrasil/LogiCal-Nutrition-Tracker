@@ -143,3 +143,20 @@ test("saved meals retain item portions when logged or when a source food is remo
   saveFavoriteMeal({...restored,name:"Weekend breakfast"},restored.id);
   assert.equal(getFavoriteMeals().filter(f=>f.meal).length,1);
 });
+
+test("daily totals and portion scaling cap decimals at 3 places without floating-point noise", () => {
+  const totals = getDailyTotals([
+    { id: 1, name: "A", calories: 12.3, protein: 1.1111, carbs: 0.1, fat: 0.2, time: "morning" },
+    { id: 2, name: "B", calories: 4.1, protein: 2.2222, carbs: 0.2, fat: 0.1, time: "afternoon" },
+    { id: 3, name: "C", calories: 0.2, protein: 0.0004, carbs: 0, fat: 0, time: "evening" },
+  ]);
+  assert.equal(totals.calories, 16.6);
+  assert.equal(totals.protein, 3.334);
+  assert.equal(totals.carbs, 0.3);
+  assert.equal(totals.fat, 0.3);
+
+  const scaled = forServings({ calories: 100, protein: 10, carbs: 20, fat: 5, grams: 50 }, 1 / 3);
+  assert.equal(scaled.calories, 33.333);
+  assert.equal(scaled.protein, 3.333);
+  assert.equal(scaled.grams, 16.667);
+});

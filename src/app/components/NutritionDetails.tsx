@@ -8,6 +8,7 @@ import {
   type Nutrient,
 } from "../services/nutrients";
 import { change, records } from "../services/serverSync";
+import { roundDecimal } from "../utils/nutritionMath";
 import {
   formatDateKey,
   getDailyTotals,
@@ -127,10 +128,10 @@ export function DiaryDetails({
       {visible.includes("water") && (
         <div>
           <strong>
-            Water · {drinks.reduce((s, [, v]) => s + Number(v), 0)} mL
+            Water · {roundDecimal(drinks.reduce((s, [, v]) => s + Number(v), 0))} mL
           </strong>
           {targets.optional?.water != null &&
-            " / " + targets.optional.water + " mL"}
+            " / " + roundDecimal(targets.optional.water) + " mL"}
           <div className="nutrition-actions">
             <input
               type="number"
@@ -162,12 +163,12 @@ export function DiaryDetails({
             <p key={k}>
               {nutrients[k]} ·{" "}
               {known.length
-                ? Number(known.reduce((v, e) => v + e[k]!, 0).toFixed(2)) +
+                ? roundDecimal(known.reduce((v, e) => v + e[k]!, 0)) +
                   " " +
                   unit(k)
                 : "Unknown"}
               {targets.optional?.[k] != null
-                ? " / " + targets.optional[k] + " " + unit(k)
+                ? " / " + roundDecimal(targets.optional[k]!) + " " + unit(k)
                 : ""}
               {known.length > 0 && known.length < entries.length
                 ? " (partial)"
@@ -257,10 +258,11 @@ export function WeightProgress({ days }: { days: number }) {
             );
             return (
               <p key={w.date}>
-                {w.date} · {w.weight} lb · 7-day average{" "}
-                {(
-                  window.reduce((n, i) => n + i.weight, 0) / window.length
-                ).toFixed(1)}{" "}
+                {w.date} · {roundDecimal(w.weight)} lb · 7-day average{" "}
+                {roundDecimal(
+                  window.reduce((n, i) => n + i.weight, 0) / window.length,
+                  1,
+                )}{" "}
                 lb
               </p>
             );

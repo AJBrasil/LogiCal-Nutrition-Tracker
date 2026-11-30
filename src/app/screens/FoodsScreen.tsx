@@ -10,6 +10,7 @@ import {
   type MealComponent,
 } from "../services/storageService";
 import { recipePortion,scaleExtras } from "../services/nutrients";
+import { roundDecimal } from "../utils/nutritionMath";
 import type { Screen, ModalMacros } from "../types";
 const empty: ModalMacros = {
   name: "",
@@ -175,7 +176,7 @@ export default function FoodsScreen({
               <button disabled={!name.trim() || !total || (isMeal && parts.length < 2)}>{isMeal ? "Save meal" : "Save recipe"}</button>
               <button type="button" onClick={()=>setBuilder(null)}>Cancel</button>
             </div>
-            {total && <p>{isMeal ? "Whole meal" : "Per recipe serving"} · {total.calories} kcal · {total.protein} g protein · {total.carbs} g carbs · {total.fat} g fat</p>}
+            {total && <p>{isMeal ? "Whole meal" : "Per recipe serving"} · {roundDecimal(total.calories)} kcal · {roundDecimal(total.protein)} g protein · {roundDecimal(total.carbs)} g carbs · {roundDecimal(total.fat)} g fat</p>}
           </form>
         )}
         <label>
@@ -190,19 +191,19 @@ export default function FoodsScreen({
           <article key={f.id} className="nutrition-panel">
             <h3>{f.name}</h3>
             <p>
-              {f.calories} kcal · {f.protein}g protein ·{" "}
+              {roundDecimal(f.calories)} kcal · {roundDecimal(f.protein)}g protein ·{" "}
               {f.servingSize || "1 serving"}
-              {f.grams ? " · " + f.grams + " g" : ""}
+              {f.grams ? " · " + roundDecimal(f.grams) + " g" : ""}
             </p>
             {f.meal && <details><summary>Meal · {f.meal.items.length} food items</summary>
-              {f.meal.items.map((item,i)=><p key={i}>{item.quantity} × {item.food.name} · {item.food.servingSize || "1 serving"}</p>)}
+              {f.meal.items.map((item,i)=><p key={i}>{roundDecimal(item.quantity)} × {item.food.name} · {item.food.servingSize || "1 serving"}</p>)}
             </details>}
             {f.recipe && (
               <details>
-                <summary>Batch of {f.recipe.yield} servings</summary>
+                <summary>Batch of {roundDecimal(f.recipe.yield)} servings</summary>
                 {f.recipe.items.map((x, i) => (
                   <p key={i}>
-                    {x.quantity} × {x.name}
+                    {roundDecimal(x.quantity)} × {x.name}
                   </p>
                 ))}
               </details>

@@ -1,5 +1,6 @@
 import {scanRetailFrame} from "./retailBarcode.ts";
 import {labelExtras,scaleExtras,type Extras} from "./nutrients.ts";
+import {roundDecimal} from "../utils/nutritionMath.ts";
 export interface ScannedProduct extends Extras {
   barcode: string;
   name: string;
@@ -141,11 +142,12 @@ export function clampServingMultiplier(value: number): number {
 
 export function multiplierFromServingGrams(product: ScannedProduct, grams: number): number {
   if (!product.servingWeightGrams || product.servingWeightGrams <= 0) return 1;
-  return clampServingMultiplier(grams / product.servingWeightGrams);
+  return roundDecimal(clampServingMultiplier(grams / product.servingWeightGrams));
 }
 
 export function scaleBarcodeNutrition(product: ScannedProduct, multiplier: number): ScaledBarcodeNutrition {
   const safeMultiplier = clampServingMultiplier(multiplier);
+  const displayMultiplier = roundDecimal(safeMultiplier);
   const servingWeightGrams = product.servingWeightGrams
     ? Math.round(product.servingWeightGrams * safeMultiplier)
     : undefined;
@@ -156,7 +158,7 @@ export function scaleBarcodeNutrition(product: ScannedProduct, multiplier: numbe
     protein: Math.round(product.protein * safeMultiplier),
     carbs: Math.round(product.carbs * safeMultiplier),
     fat: Math.round(product.fat * safeMultiplier),
-    servingSize: safeMultiplier === 1 ? product.servingSize : `${safeMultiplier}x ${product.servingSize}`,
+    servingSize: displayMultiplier === 1 ? product.servingSize : `${displayMultiplier}x ${product.servingSize}`,
     servingWeightGrams,
   };
 }
@@ -182,12 +184,14 @@ function normalizeCachedProduct(value: unknown): ScannedProduct | null {
     barcode: product.barcode,
     name: product.name,
     brand: typeof product.brand === "string" ? product.brand : undefined,
-    calories: numberOrZero(product.calories),
-    protein: numberOrZero(product.protein),
-    carbs: numberOrZero(product.carbs),
-    fat: numberOrZero(product.fat),
+    calories: roundDecimal(numberOrZero(product.calories)),
+    protein: roundDecimal(numberOrZero(product.protein)),
+    carbs: roundDecimal(numberOrZero(product.carbs)),
+    fat: roundDecimal(numberOrZero(product.fat)),
     servingSize: product.servingSize,
-    servingWeightGrams: parseServingWeightGrams(product.servingWeightGrams),
+    servingWeightGrams: parseServingWeightGrams(product.servingWeightGrams) != null
+      ? roundDecimal(parseServingWeightGrams(product.servingWeightGrams)!)
+      : undefined,
     imageUrl: typeof product.imageUrl === "string" ? product.imageUrl : undefined,
     source: product.source === "openfoodfacts" ? "openfoodfacts" : "local_database",
     confidence: product.confidence,

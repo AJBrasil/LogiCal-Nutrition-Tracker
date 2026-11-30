@@ -1,6 +1,19 @@
 export type FitnessPhase = "cut" | "recomp" | "bulk";
 
 /**
+ * Rounds a number to at most `maxDecimals` decimal places (default 3),
+ * avoiding IEEE-754 floating-point artifacts (e.g. 1.005 -> 1.004 or -0).
+ */
+export function roundDecimal(val: number, maxDecimals: number = 3): number {
+  if (!Number.isFinite(val)) return 0;
+  const factor = 10 ** maxDecimals;
+  const abs = Math.abs(val);
+  const scaled = Number((abs * factor).toPrecision(12));
+  const rounded = (Math.sign(val) * Math.round(scaled)) / factor;
+  return Object.is(rounded, -0) ? 0 : rounded;
+}
+
+/**
  * Clamps a numerical value within [min, max]
  */
 export function clamp(val: number, min: number, max: number): number {
@@ -22,7 +35,7 @@ export function calculateMacroCalories(
   const p = Math.max(0, Number(protein) || 0);
   const c = Math.max(0, Number(carbs) || 0);
   const f = Math.max(0, Number(fat) || 0);
-  return p * 4 + c * 4 + f * 9;
+  return roundDecimal(p * 4 + c * 4 + f * 9);
 }
 
 /**

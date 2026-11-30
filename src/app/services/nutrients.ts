@@ -1,3 +1,5 @@
+import { roundDecimal } from "../utils/nutritionMath.ts";
+
 export const nutrients = {
   fiber: "Fiber",
   sugar: "Sugar",
@@ -17,7 +19,7 @@ export function scaleExtras(value: Extras, scale = 1): Extras {
           Number.isFinite(value[k]) &&
           value[k]! >= 0,
       )
-      .map((k) => [k, Math.round(value[k]! * scale * 100) / 100]),
+      .map((k) => [k, roundDecimal(value[k]! * scale)]),
   );
 }
 export function labelExtras(
@@ -71,12 +73,10 @@ export function recipePortion(
   const result: Nutrition = { calories: 0, protein: 0, carbs: 0, fat: 0 };
   for (const key of ["calories", "protein", "carbs", "fat", ...keys] as const) {
     if (items.every((i) => i.food[key] != null))
-      result[key] =
-        Math.round(
-          (items.reduce((sum, i) => sum + i.food[key]! * i.quantity, 0) /
-            yieldCount) *
-            100,
-        ) / 100;
+      result[key] = roundDecimal(
+        items.reduce((sum, i) => sum + i.food[key]! * i.quantity, 0) /
+          yieldCount,
+      );
   }
   return result;
 }

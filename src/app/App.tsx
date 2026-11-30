@@ -1,6 +1,6 @@
 import {useState} from "react";
 import EntryModal from "./components/EntryModal";
-import type {ModalMacros} from "./types";
+import type {ModalMacros, ScanMetadata} from "./types";
 import {scaleExtras} from "./services/nutrients";
 import FoodsScreen from "./screens/FoodsScreen";
 import {saveFavoriteMeal} from "./services/storageService";
@@ -23,7 +23,7 @@ import GoalsScreen from "./screens/GoalsScreen";
 // ─── Root ─────────────────────────────────────────────────────────────────────
 
 export default function App() {
-  const [scanDraft,setScanDraft]=useState<{food:ModalMacros;library:boolean}|null>(null);
+  const [scanDraft,setScanDraft]=useState<{food:ModalMacros;library:boolean;scanMeta?:ScanMetadata}|null>(null);
   const {
     screen,
     setScreen,
@@ -99,15 +99,27 @@ export default function App() {
         {showScanner && (
           <BarcodeScannerModal
             onClose={() => setShowScanner(false)}
-            library={screen==="foods"}
-            onLogProduct={food=>setScanDraft({food,library:screen==="foods"})}
+            onLogProduct={(food, scanMeta) => setScanDraft({ food, library: screen === "foods", scanMeta })}
           />
         )}
 
-        {scanDraft && <EntryModal library={scanDraft.library} initialData={scanDraft.food} onClose={()=>setScanDraft(null)} onLog={food=>{
-          if(scanDraft.library)saveFavoriteMeal(food);else handleLogEntry(food);
-          setScanDraft(null);
-        }}/>}
+        {scanDraft && (
+          <EntryModal
+            library={scanDraft.library}
+            initialData={scanDraft.food}
+            scanMeta={scanDraft.scanMeta}
+            onScanAnother={() => {
+              setScanDraft(null);
+              setShowScanner(true);
+            }}
+            onClose={() => setScanDraft(null)}
+            onLog={(food) => {
+              if (scanDraft.library) saveFavoriteMeal(food);
+              else handleLogEntry(food);
+              setScanDraft(null);
+            }}
+          />
+        )}
         {showVoice && (
           <VoiceInputModal
             onClose={() => setShowVoice(false)}

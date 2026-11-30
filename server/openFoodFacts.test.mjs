@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createProductSearch } from "./openFoodFacts.mjs";
+import { createProductSearch, labelFood } from "./openFoodFacts.mjs";
 
 test("submitted text queries Open Food Facts, maps a consistent portion and caches repeat queries", async () => {
   let calls = 0;
@@ -57,4 +57,26 @@ test("automatic suggestions use the product index and reuse cached results", asy
   assert.equal((await search("oats",true))[0].name,"Oat cereal");
   await search(" OATS ",true);
   assert.deepEqual(requests,["search.openfoodfacts.org"]);
+});
+
+test("labelFood rounds long Open Food Facts decimals to at most 3 decimal places", () => {
+  const food = labelFood({
+    code: "12345678",
+    product_name: "Yogurt",
+    serving_size: "1 cup",
+    serving_quantity: 28.349523125,
+    serving_quantity_unit: "g",
+    nutriments: {
+      "energy-kcal_serving": 140.4,
+      proteins_serving: 17.6470588,
+      carbohydrates_serving: 6.12349,
+      fat_serving: 4.00001,
+      fiber_serving: 1.666666,
+    },
+  });
+  assert.equal(food.grams, 28.35);
+  assert.equal(food.protein, 17.647);
+  assert.equal(food.carbs, 6.123);
+  assert.equal(food.fat, 4);
+  assert.equal(food.fiber, 1.667);
 });

@@ -169,6 +169,7 @@ test("converts grams into a serving multiplier when product weight exists", () =
   };
 
   assert.equal(multiplierFromServingGrams(product, 60), 1.5);
+  assert.equal(multiplierFromServingGrams({ ...product, servingWeightGrams: 60 }, 100), 1.667);
   assert.equal(clampServingMultiplier(0), 0.05);
   assert.equal(clampServingMultiplier(30), 20);
 });

@@ -10,6 +10,7 @@ import {
   calculateFluctuation,
   clamp,
   isOnTarget,
+  roundDecimal,
 } from "../utils/nutritionMath";
 
 type TimeFrame = "7d" | "30d";
@@ -51,7 +52,7 @@ export default function AnalyticsScreen({
   };
 
   const displayVal = (key: DataKey) =>
-    selectedDay ? (selectedDay[key] as number) : avg(key);
+    roundDecimal(selectedDay ? (selectedDay[key] as number) : avg(key));
 
   const periodLabel = timeFrame === "7d" ? "Past 7 Days" : "Past 30 Days";
 

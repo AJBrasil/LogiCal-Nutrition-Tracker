@@ -1,5 +1,6 @@
 import type {PortionInfo} from "./portions.ts";
 import {scaleExtras,type Extras,type Nutrient} from "./nutrients.ts";
+import {roundDecimal} from "../utils/nutritionMath.ts";
 
 import { serverMode, records, change, healthExports } from "./serverSync.ts";
 export type MealPeriod = "morning" | "afternoon" | "evening";
@@ -143,13 +144,20 @@ function normalizeEntry(value: unknown): FoodEntry | null {
 
   return {
     id: entry.id,
-    ...scaleExtras(entry), grams:entry.grams,recipe:entry.recipe, meal:entry.meal, servings:entry.servings, perServing:entry.perServing, fdcId:entry.fdcId, portions:entry.portions,
+    ...scaleExtras(entry),
+    grams: entry.grams != null && Number.isFinite(Number(entry.grams)) ? roundDecimal(Number(entry.grams)) : undefined,
+    recipe: entry.recipe,
+    meal: entry.meal,
+    servings: entry.servings != null && Number.isFinite(Number(entry.servings)) ? roundDecimal(Number(entry.servings)) : undefined,
+    perServing: entry.perServing,
+    fdcId: entry.fdcId,
+    portions: entry.portions,
     createdAt: entry.createdAt, alias: entry.alias,
     name: entry.name,
-    calories: Number(entry.calories) || 0,
-    protein: Number(entry.protein) || 0,
-    carbs: Number(entry.carbs) || 0,
-    fat: Number(entry.fat) || 0,
+    calories: roundDecimal(Number(entry.calories) || 0),
+    protein: roundDecimal(Number(entry.protein) || 0),
+    carbs: roundDecimal(Number(entry.carbs) || 0),
+    fat: roundDecimal(Number(entry.fat) || 0),
     time: entry.time,
     servingSize: typeof entry.servingSize === "string" ? entry.servingSize : undefined,
     barcode: typeof entry.barcode === "string" ? entry.barcode : undefined,
@@ -222,13 +230,20 @@ export function saveEntry(dateKey: string, entry: Omit<FoodEntry, "id">): FoodEn
   const newEntry: FoodEntry = {
     id: newId,
     name: (typeof entry.name === "string" ? entry.name.trim() : "") || "Meal Entry",
-    calories: Math.max(0, Number(entry.calories) || 0),
-    protein: Math.max(0, Number(entry.protein) || 0),
-    carbs: Math.max(0, Number(entry.carbs) || 0),
-    fat: Math.max(0, Number(entry.fat) || 0),
+    calories: roundDecimal(Math.max(0, Number(entry.calories) || 0)),
+    protein: roundDecimal(Math.max(0, Number(entry.protein) || 0)),
+    carbs: roundDecimal(Math.max(0, Number(entry.carbs) || 0)),
+    fat: roundDecimal(Math.max(0, Number(entry.fat) || 0)),
     time: entry.time,
     servingSize: entry.servingSize,
-    ...scaleExtras(entry),grams:entry.grams,recipe:entry.recipe, meal:entry.meal, servings:entry.servings, perServing:entry.perServing, fdcId:entry.fdcId, portions:entry.portions,
+    ...scaleExtras(entry),
+    grams: entry.grams != null && Number.isFinite(Number(entry.grams)) ? roundDecimal(Number(entry.grams)) : undefined,
+    recipe: entry.recipe,
+    meal: entry.meal,
+    servings: entry.servings != null && Number.isFinite(Number(entry.servings)) ? roundDecimal(Number(entry.servings)) : undefined,
+    perServing: entry.perServing,
+    fdcId: entry.fdcId,
+    portions: entry.portions,
     barcode: entry.barcode,
     syncedToHealth: entry.syncedToHealth,
   };
@@ -256,7 +271,7 @@ export function deleteEntry(dateKey: string, id: number): FoodEntry | null {
 }
 
 export function getDailyTotals(entries: FoodEntry[]) {
-  return entries.reduce(
+  const raw = entries.reduce(
     (acc, e) => ({
       calories: acc.calories + (Number(e.calories) || 0),
       protein: acc.protein + (Number(e.protein) || 0),
@@ -265,6 +280,12 @@ export function getDailyTotals(entries: FoodEntry[]) {
     }),
     { calories: 0, protein: 0, carbs: 0, fat: 0 }
   );
+  return {
+    calories: roundDecimal(raw.calories),
+    protein: roundDecimal(raw.protein),
+    carbs: roundDecimal(raw.carbs),
+    fat: roundDecimal(raw.fat),
+  };
 }
 
 export function getAnalyticsData(daysCount: number = 7): DayAnalytics[] {
@@ -415,13 +436,20 @@ export function saveFavoriteMeal(entry: Omit<FoodEntry, "id">, originalId?:numbe
   const newFav: FoodEntry = {
     id: originalId ?? Date.now() + Math.floor(Math.random() * 1000),
     name: cleanName,
-    calories: Math.max(0, Number(entry.calories) || 0),
-    protein: Math.max(0, Number(entry.protein) || 0),
-    carbs: Math.max(0, Number(entry.carbs) || 0),
-    fat: Math.max(0, Number(entry.fat) || 0),
+    calories: roundDecimal(Math.max(0, Number(entry.calories) || 0)),
+    protein: roundDecimal(Math.max(0, Number(entry.protein) || 0)),
+    carbs: roundDecimal(Math.max(0, Number(entry.carbs) || 0)),
+    fat: roundDecimal(Math.max(0, Number(entry.fat) || 0)),
     time: entry.time,
     servingSize: entry.servingSize,
-    ...scaleExtras(entry),grams:entry.grams,recipe:entry.recipe, meal:entry.meal, servings:entry.servings, perServing:entry.perServing, fdcId:entry.fdcId, portions:entry.portions,
+    ...scaleExtras(entry),
+    grams: entry.grams != null && Number.isFinite(Number(entry.grams)) ? roundDecimal(Number(entry.grams)) : undefined,
+    recipe: entry.recipe,
+    meal: entry.meal,
+    servings: entry.servings != null && Number.isFinite(Number(entry.servings)) ? roundDecimal(Number(entry.servings)) : undefined,
+    perServing: entry.perServing,
+    fdcId: entry.fdcId,
+    portions: entry.portions,
     barcode: entry.barcode,
   };
 

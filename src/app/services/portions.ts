@@ -1,4 +1,5 @@
 import {keys,scaleExtras, type Extras} from "./nutrients.ts";
+import {roundDecimal} from "../utils/nutritionMath.ts";
 
 export interface ServingNutrition extends Extras {
   calories:number;
@@ -26,7 +27,7 @@ export function referencePortion(food:ServingNutrition & PortionInfo & {servingS
 }
 
 export function forServings(base:ServingNutrition, count:number):ServingNutrition {
-  const scaled = (value:number) => Math.round(value * count * 100) / 100;
+  const scaled = (value:number) => roundDecimal(value * count);
   return {calories:scaled(base.calories), protein:scaled(base.protein), carbs:scaled(base.carbs),
     fat:scaled(base.fat), ...scaleExtras(base,count), grams:base.grams == null ? undefined : scaled(base.grams)};
 }

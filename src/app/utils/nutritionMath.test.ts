@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   clamp,
+  roundDecimal,
   calculateMacroCalories,
   calculateBasePhaseCalories,
   calculateMacroTargetRatio,
@@ -10,6 +11,16 @@ import {
   calculateFluctuation,
   calculateBalancedProtein,
 } from "./nutritionMath.ts";
+
+test("roundDecimal caps values at 3 decimal places without float artifacts", () => {
+  assert.equal(roundDecimal(1.6666666667), 1.667);
+  assert.equal(roundDecimal(1.005), 1.005);
+  assert.equal(roundDecimal(12.3 + 4.1 + 0.2), 16.6);
+  assert.equal(roundDecimal(10), 10);
+  assert.equal(roundDecimal(-0.0001), 0);
+  assert.equal(Object.is(roundDecimal(-0.0001), -0), false);
+  assert.equal(roundDecimal(NaN), 0);
+});
 
 test("clamp keeps values strictly within min and max boundaries", () => {
   assert.equal(clamp(5, 0, 10), 5);

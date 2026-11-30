@@ -29,7 +29,7 @@ import {
   getFavoriteMeals,
   getRecentMeals,
 } from "../services/storageService";
-import { calculateMacroTargetRatio } from "../utils/nutritionMath";
+import { calculateMacroTargetRatio, roundDecimal } from "../utils/nutritionMath";
 import type { ModalMacros, Screen } from "../types";
 
 function MacroBar({
@@ -58,8 +58,8 @@ function MacroBar({
         className="text-[11px] font-mono font-medium text-foreground mb-2"
         style={{ fontFamily: "DM Mono, monospace" }}
       >
-        {current}
-        <span className="text-muted-foreground font-light">/{target}g</span>
+        {roundDecimal(current)}
+        <span className="text-muted-foreground font-light">/{roundDecimal(target)}g</span>
       </div>
       <div className="h-[3px] bg-muted rounded-full overflow-hidden">
         <div
@@ -103,8 +103,8 @@ function EntryRow({
             className="text-[11px] text-muted-foreground mt-0.5 font-mono"
             style={{ fontFamily: "DM Mono, monospace" }}
           >
-            P{entry.protein} · C{entry.carbs} · F{entry.fat}
-            {entry.servingSize && ` · ${entry.servings && entry.servings !== 1 ? entry.servings+" × " : ""}${entry.servingSize}`}
+            P{roundDecimal(entry.protein)} · C{roundDecimal(entry.carbs)} · F{roundDecimal(entry.fat)}
+            {entry.servingSize && ` · ${entry.servings && entry.servings !== 1 ? roundDecimal(entry.servings)+" × " : ""}${entry.servingSize}`}
           </div>
         </div>
         <div className="text-right shrink-0">
@@ -112,7 +112,7 @@ function EntryRow({
             className="text-[15px] font-mono font-medium text-foreground"
             style={{ fontFamily: "DM Mono, monospace" }}
           >
-            {entry.calories}
+            {roundDecimal(entry.calories)}
           </div>
           <div className="text-[10px] text-muted-foreground" style={{ fontFamily: "Inter, sans-serif" }}>
             kcal
@@ -144,7 +144,7 @@ function TimelineGroup({
   onEdit:(entry:FoodEntry)=>void;
   onDelete: (id: number) => void;
 }) {
-  const groupCals = entries.reduce((a, e) => a + (Number(e.calories) || 0), 0);
+  const groupCals = roundDecimal(entries.reduce((a, e) => a + (Number(e.calories) || 0), 0));
   if (entries.length === 0) return null;
   return (
     <div className="mb-2">
@@ -269,7 +269,7 @@ export default function DashboardScreen({
   };
 
   const totals = getDailyTotals(entries);
-  const remaining = targets.calories - totals.calories;
+  const remaining = roundDecimal(targets.calories - totals.calories);
   const calPct = calculateMacroTargetRatio(totals.calories, targets.calories);
 
   const displayDate = formatDisplayDate(dateKey);
@@ -522,7 +522,7 @@ export default function DashboardScreen({
                 }}
               >
                 <span>Edit portion</span>
-                <span className="font-mono text-[10px] text-[#00D98A]">{item.calories}</span>
+                <span className="font-mono text-[10px] text-[#00D98A]">{roundDecimal(item.calories)}</span>
               </button></div>
             ))}
           </div>
@@ -565,8 +565,8 @@ export default function DashboardScreen({
           {localGroups.filter(group => group.foods.length > 0).map(({title,foods}) => <section key={title}>
             <h3>{title}</h3>
             {foods.map(({source, ...food}) => <button type="button" key={food.fdcId || food.name} onClick={()=>handleQuickSelect(food)}>
-              <span><strong>{food.name}</strong><small>{source === "Saved food" || source === "Diary" ? source+" · " : ""}{food.servings && food.servings !== 1 ? food.servings+" × " : ""}{food.servingSize || "1 logged portion"}</small></span>
-              <span>{food.calories} kcal</span>
+              <span><strong>{food.name}</strong><small>{source === "Saved food" || source === "Diary" ? source+" · " : ""}{food.servings && food.servings !== 1 ? roundDecimal(food.servings)+" × " : ""}{food.servingSize || "1 logged portion"}</small></span>
+              <span>{roundDecimal(food.calories)} kcal</span>
             </button>)}
           </section>)}
           {query.length < 3 && <p>Type at least 3 characters to search Open Food Facts.</p>}
@@ -574,7 +574,7 @@ export default function DashboardScreen({
           {!!liveResults?.matches.length && <section>
             <h3>Live Open Food Facts products</h3>
             {liveResults.matches.map(food => <button type="button" key={food.barcode} onClick={()=>openSearchResult(food)}>
-              <span><strong>{food.name}</strong><small>{food.servingSize || "Packaged product"}</small></span><span>{food.needsLabel ? "View label" : food.calories+" kcal"}</span>
+              <span><strong>{food.name}</strong><small>{food.servingSize || "Packaged product"}</small></span><span>{food.needsLabel ? "View label" : roundDecimal(food.calories)+" kcal"}</span>
             </button>)}
             <a href="https://openfoodfacts.org" target="_blank" rel="noreferrer" className="px-3 underline text-xs">Data from Open Food Facts (ODbL)</a>
           </section>}
