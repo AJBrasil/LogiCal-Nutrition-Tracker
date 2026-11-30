@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
+import { roundDecimal } from "../utils/nutritionMath";
 import {
   keys,
   nutrients,
@@ -7,13 +8,16 @@ import {
   type Extras,
   type Nutrient,
 } from "../services/nutrients";
-import { change, records } from "../services/serverSync";
-import { roundDecimal } from "../utils/nutritionMath";
 import {
+  deleteWater,
   formatDateKey,
   getDailyTotals,
   getEntriesForDate,
   getTargets,
+  getWaterForDate,
+  getWeights,
+  logWater,
+  logWeight,
   type FoodEntry,
   type Targets,
 } from "../services/storageService";
@@ -118,9 +122,7 @@ export function DiaryDetails({
 }) {
   const visible = targets.visible ?? ["water"];
   const [amount, setAmount] = useState(250);
-  const drinks = Object.entries(records()).filter(([k]) =>
-    k.startsWith("water:" + date + ":"),
-  );
+  const waterTotal = getWaterForDate(date);
   if (!visible.length) return null;
   return (
     <section className="nutrition-panel">
@@ -128,7 +130,7 @@ export function DiaryDetails({
       {visible.includes("water") && (
         <div>
           <strong>
-            Water · {roundDecimal(drinks.reduce((s, [, v]) => s + Number(v), 0))} mL
+            Water · {roundDecimal(waterTotal)} mL
           </strong>
           {targets.optional?.water != null &&
             " / " + roundDecimal(targets.optional.water) + " mL"}
@@ -143,10 +145,10 @@ export function DiaryDetails({
             <button
               disabled={amount <= 0}
               onClick={() => {
-                const k = "water:" + date + ":" + crypto.randomUUID();
-                change([[k, amount]]);
+                const loggedAmount = amount;
+                const k = logWater(date, loggedAmount);
                 toast("Water logged", {
-                  action: { label: "Undo", onClick: () => change([[k, null]]) },
+                  action: { label: "Undo", onClick: () => deleteWater(k, loggedAmount) },
                 });
               }}
             >
@@ -188,10 +190,7 @@ export function WeightProgress({ days }: { days: number }) {
   const today = formatDateKey();
   const [date, setDate] = useState(today);
   const [weight, setWeight] = useState("");
-  const weights = Object.entries(records())
-    .filter(([k]) => k.startsWith("weight:"))
-    .map(([k, v]) => ({ date: k.slice(7), weight: Number(v) }))
-    .sort((a, b) => b.date.localeCompare(a.date));
+  const weights = getWeights();
   const weeks = Array.from({ length: Math.ceil(days / 7) }, (_, i) => {
     const dates = Array.from({ length: Math.min(7, days - i * 7) }, (_, j) =>
       shiftDate(today, -i * 7 - j),
@@ -220,7 +219,7 @@ export function WeightProgress({ days }: { days: number }) {
           className="nutrition-actions"
           onSubmit={(e) => {
             e.preventDefault();
-            change([["weight:" + date, Number(weight)]]);
+            logWeight(date, Number(weight));
             setWeight("");
             toast("Weigh-in saved");
           }}

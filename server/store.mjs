@@ -7,7 +7,10 @@ export function openStore(path) {
   db.exec(`PRAGMA journal_mode=WAL;
     CREATE TABLE IF NOT EXISTS records (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS applied (id TEXT PRIMARY KEY);
-    CREATE TABLE IF NOT EXISTS exports (meal TEXT PRIMARY KEY, ticket TEXT UNIQUE, state TEXT, payload TEXT);`);
+    CREATE TABLE IF NOT EXISTS exports (meal TEXT PRIMARY KEY, ticket TEXT UNIQUE, state TEXT, payload TEXT);
+    CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
+    INSERT OR IGNORE INTO meta VALUES ('revision', 1);`);
+  const bumpRevision = () => db.prepare("UPDATE meta SET value = value + 1 WHERE key='revision'").run();
   const transaction = (fn) => {
     db.exec("BEGIN IMMEDIATE");
     try {
@@ -57,6 +60,7 @@ export function openStore(path) {
         return {...food, source:row.source};
       });
     },
+    revision: () => db.prepare("SELECT value FROM meta WHERE key='revision'").get()?.value ?? 1,
     read: () =>
       Object.fromEntries(
         db
@@ -128,6 +132,7 @@ export function openStore(path) {
                 JSON.stringify(value),
               );
           }
+          bumpRevision();
         }
       }),
     status: () =>
@@ -163,6 +168,7 @@ export function openStore(path) {
           ticket,
           JSON.stringify(payload),
         );
+        bumpRevision();
         return payload;
       }),
     confirm: (ticket) => {
@@ -172,6 +178,7 @@ export function openStore(path) {
           .run(ticket).changes
       )
         throw Error("Unknown ticket");
+      bumpRevision();
     },
     reconcile: (meal, written) => {
       if (written)
@@ -182,6 +189,7 @@ export function openStore(path) {
         db.prepare("DELETE FROM exports WHERE meal=? AND state='pending'").run(
           meal,
         );
+      bumpRevision();
     },
   };
 }

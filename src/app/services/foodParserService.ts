@@ -107,10 +107,10 @@ export function parseFoodNaturalLanguage(input: string, favorites: (Extras & {gr
           if(unit==='g' && ref[2]==='oz') scale/=28.3495;
           if(unit==='oz' && ref[2]==='g') scale*=28.3495;}
       }
-      totalCalories+=Math.round(scale*(saved?.calories ?? food.caloriesPerUnit));
-      totalProtein+=Math.round(scale*(saved?.protein ?? food.proteinPerUnit));
-      totalCarbs+=Math.round(scale*(saved?.carbs ?? food.carbsPerUnit));
-      totalFat+=Math.round(scale*(saved?.fat ?? food.fatPerUnit));
+      totalCalories+=Math.round(scale*(saved?.calories ?? food?.caloriesPerUnit ?? 0));
+      totalProtein+=Math.round(scale*(saved?.protein ?? food?.proteinPerUnit ?? 0));
+      totalCarbs+=Math.round(scale*(saved?.carbs ?? food?.carbsPerUnit ?? 0));
+      totalFat+=Math.round(scale*(saved?.fat ?? food?.fatPerUnit ?? 0));
       detailParts.push(scaleExtras(saved || {},scale));
       matchedNames.push(found.name);
     }

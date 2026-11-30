@@ -29,7 +29,7 @@ export default function GoalsScreen({
   const [carbs, setCarbs] = useState(targets.carbs);
   const [fat, setFat] = useState(targets.fat);
   const [proteinLocked, setProteinLocked] = useState(targets.proteinLocked);
-  const [options,setOptions]=useState(targets.optional||{});
+  const [options,setOptions]=useState<Targets["optional"]>(targets.optional||{});
   const [visible,setVisible]=useState<NonNullable<Targets["visible"]>>(targets.visible??["water"]);
   const [saved, setSaved] = useState(false);
 

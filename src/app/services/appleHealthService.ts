@@ -159,10 +159,10 @@ export async function syncToAppleHealth(
   }
 
   // Apple Shortcut deep-link for iOS / Web:
-  // Launches shortcuts://run-shortcut?name=LogiCal%20Sync&input=text&text=<encoded_json>
+  // Launches shortcuts://run-shortcut?name=LogiCal%20Meal&input=text&text=<encoded_json>
   const jsonString = JSON.stringify(payload);
   const encodedData = encodeURIComponent(jsonString);
-  const shortcutUrl = `shortcuts://run-shortcut?name=LogiCal%20Sync&input=text&text=${encodedData}`;
+  const shortcutUrl = `shortcuts://run-shortcut?name=LogiCal%20Meal&input=text&text=${encodedData}`;
 
   // Attempt to open shortcut scheme
   try {

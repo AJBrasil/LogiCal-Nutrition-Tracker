@@ -119,7 +119,7 @@ test("USDA gram and household measures persist with the consumed nutrients", () 
     servingSize:"1 cup",calories:130,carbs:28,protein:2.7,fat:.3,grams:100};
   const base = changePortionWeight(rice,158);
   const saved = saveEntry("2026-10-18",{...rice,...forServings(base,1.5),perServing:base});
-  const restored = getEntriesForDate("2026-10-18").find(f=>f.id===saved.id);
+  const restored = getEntriesForDate("2026-10-18").find(f=>f.id===saved.id)!;
   assert.equal(restored.grams,237);
   assert.equal(restored.calories,308.1);
   assert.equal(restored.fdcId,123);
@@ -138,8 +138,8 @@ test("saved meals retain item portions when logged or when a source food is remo
   saveEntry("2026-11-28",restored);
   const logged = getEntriesForDate("2026-11-28")[0];
   assert.equal(logged.calories,220);
-  assert.equal(logged.meal.items[0].quantity,1.5);
-  assert.equal(logged.meal.items[0].food.name,"Toast");
+  assert.equal(logged.meal!.items[0].quantity,1.5);
+  assert.equal(logged.meal!.items[0].food.name,"Toast");
   saveFavoriteMeal({...restored,name:"Weekend breakfast"},restored.id);
   assert.equal(getFavoriteMeals().filter(f=>f.meal).length,1);
 });

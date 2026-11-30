@@ -253,6 +253,38 @@ export async function lookupBarcode(barcode: string): Promise<ScannedProduct> {
     return cachedMatch;
   }
 
+  // In browser/app runtime, route through our server /api/foods/label first so SQLite product_cache
+  // and Open Food Facts normalization are shared across all search and scan flows.
+  if (typeof window !== "undefined" && /^\d{4,18}$/.test(cleanCode)) {
+    try {
+      const serverRes = await fetch(`/api/foods/label?code=${encodeURIComponent(cleanCode)}`, {
+        signal: AbortSignal.timeout(8000),
+      });
+      if (serverRes.ok) {
+        const label = await serverRes.json();
+        const product: ScannedProduct = {
+          ...scaleExtras(label),
+          barcode: cleanCode,
+          name: label.name || `Scanned Item #${cleanCode}`,
+          brand: typeof label.brand === "string" ? label.brand : undefined,
+          calories: roundDecimal(numberOrZero(label.calories)),
+          protein: roundDecimal(numberOrZero(label.protein)),
+          carbs: roundDecimal(numberOrZero(label.carbs)),
+          fat: roundDecimal(numberOrZero(label.fat)),
+          servingSize: label.servingSize || "1 serving",
+          servingWeightGrams: parseServingWeightGrams(label.grams),
+          imageUrl: typeof label.imageUrl === "string" ? label.imageUrl : localMatch?.imageUrl,
+          source: "openfoodfacts",
+          confidence: label.confidence === "high" ? "high" : "medium",
+        };
+        cacheBarcodeProduct(product);
+        return product;
+      }
+    } catch (err) {
+      console.warn("Server /api/foods/label lookup failed, falling back", err);
+    }
+  }
+
   try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 6000);

@@ -129,9 +129,13 @@ export function labelFood(product) {
     const quantity = Number(product.serving_quantity);
     const grams = basis === "100g" ? (liquid ? undefined : 100)
       : product.serving_quantity_unit === "g" && Number.isFinite(quantity) && quantity > 0 ? round3(quantity) : undefined;
-    return {...extras, name:[typeof product.brands === "string" ? product.brands.split(",")[0].trim() : "",product.product_name.trim()].filter(Boolean).join(" "),
+    const brand = typeof product.brands === "string" ? product.brands.split(",")[0].trim() : "";
+    const imageUrl = typeof product.image_front_url === "string" ? product.image_front_url : typeof product.image_small_url === "string" ? product.image_small_url : undefined;
+    return {...extras, name:[brand,product.product_name.trim()].filter(Boolean).join(" "),
+      ...(brand ? {brand} : {}), ...(imageUrl ? {imageUrl} : {}),
       barcode:String(product.code), servingSize:basis === "serving" ? product.serving_size : liquid ? "100 ml" : "100 g",
-      ...(grams == null ? {} : {grams}), calories:Math.round(kcal), protein:round3(protein), carbs:round3(carbs), fat:round3(fat), source:"Open Food Facts"};
+      ...(grams == null ? {} : {grams}), calories:Math.round(kcal), protein:round3(protein), carbs:round3(carbs), fat:round3(fat),
+      confidence:basis === "serving" ? "high" : "medium", source:"Open Food Facts"};
   }
   return null;
 }

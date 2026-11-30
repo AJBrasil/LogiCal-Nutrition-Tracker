@@ -1,4 +1,3 @@
-import {change} from "../services/serverSync";
 import { useEffect, useState } from "react";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { toast } from "sonner";
@@ -18,8 +17,9 @@ import {
   saveHealthSyncSettings,
   saveTargets,
   setOnboardingCompleted,
+  updateEntry,
 } from "../services/storageService";
-import { syncToAppleHealth } from "../services/appleHealthService";
+import { subscribe } from "../services/serverSync";
 
 export function useNutritionState() {
   const [screen, setScreen] = useState<Screen>("dashboard");
@@ -33,9 +33,13 @@ export function useNutritionState() {
   const [showOnboarding, setShowOnboarding] = useState<boolean>(() => !isOnboardingCompleted());
 
   useEffect(() => {
-    const update=()=>{setEntries(getEntriesForDate(dateKey));setTargets(getTargets(dateKey));setHealthSettings(getHealthSyncSettings());};
-    update();window.addEventListener('logical-state',update);
-    return ()=>window.removeEventListener('logical-state',update);
+    const update = () => {
+      setEntries(getEntriesForDate(dateKey));
+      setTargets(getTargets(dateKey));
+      setHealthSettings(getHealthSyncSettings());
+    };
+    update();
+    return subscribe(update);
   }, [dateKey]);
 
   const reloadData = () => {
@@ -61,7 +65,7 @@ export function useNutritionState() {
       action: {
         label: "Undo",
         onClick: () => {
-          change([[`meal:${dateKey}:${deleted.id}`,deleted]]);
+          updateEntry(dateKey, deleted);
           setEntries(getEntriesForDate(dateKey));
         },
       },

@@ -187,7 +187,10 @@ function getStorageMap(): Record<string, FoodEntry[]> {
   if (serverMode) {
     const days: Record<string,FoodEntry[]> = {};
     for (const [key,item] of Object.entries(records())) {
-      if (key.startsWith('meal:')) (days[key.split(':')[1]] ||= []).push(item);
+      if (key.startsWith('meal:')) {
+        const entry = normalizeEntry(item);
+        if (entry) (days[key.split(':')[1]] ||= []).push(entry);
+      }
     }
     for (const day of Object.values(days)) day.sort((a,b)=>(b.createdAt || "").localeCompare(a.createdAt || "") || b.id-a.id);
     return days;
@@ -260,6 +263,133 @@ export function saveEntry(dateKey: string, entry: Omit<FoodEntry, "id">): FoodEn
   return newEntry;
 }
 
+export function updateEntry(dateKey: string, entry: FoodEntry): FoodEntry {
+  const normalized = normalizeEntry({
+    ...entry,
+    calories: Math.max(0, Number(entry.calories) || 0),
+    protein: Math.max(0, Number(entry.protein) || 0),
+    carbs: Math.max(0, Number(entry.carbs) || 0),
+    fat: Math.max(0, Number(entry.fat) || 0),
+  }) ?? { ...entry, name: entry.name.trim() || "Meal Entry" };
+
+  if (serverMode) {
+    change([[`meal:${dateKey}:${normalized.id}`, normalized]]);
+    return normalized;
+  }
+  const map = getStorageMap();
+  const current = map[dateKey] || [];
+  const idx = current.findIndex((e) => e.id === normalized.id);
+  map[dateKey] = idx >= 0
+    ? current.map((e) => (e.id === normalized.id ? normalized : e))
+    : [normalized, ...current];
+  setStorageMap(map);
+  return normalized;
+}
+
+export function saveEntriesBatch(dateKey: string, entries: FoodEntry[]): void {
+  if (!entries.length) return;
+  if (serverMode) {
+    change(entries.map((e) => [`meal:${dateKey}:${e.id}`, e]));
+    return;
+  }
+  const map = getStorageMap();
+  const current = map[dateKey] || [];
+  map[dateKey] = [...entries, ...current];
+  setStorageMap(map);
+}
+
+export function deleteEntriesBatch(dateKey: string, ids: number[]): void {
+  if (!ids.length) return;
+  if (serverMode) {
+    change(ids.map((id) => [`meal:${dateKey}:${id}`, null]));
+    return;
+  }
+  const idSet = new Set(ids);
+  const map = getStorageMap();
+  map[dateKey] = (map[dateKey] || []).filter((e) => !idSet.has(e.id));
+  setStorageMap(map);
+}
+
+export function getWaterForDate(dateKey: string): number {
+  if (serverMode) {
+    return Object.entries(records())
+      .filter(([k]) => k.startsWith("water:" + dateKey + ":"))
+      .reduce((sum, [, v]) => sum + Number(v || 0), 0);
+  }
+  try {
+    const raw = JSON.parse(localStorage.getItem("logical_water_by_date") || "{}");
+    return Number(raw[dateKey]) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function logWater(dateKey: string, amountMl: number): string {
+  const safe = roundDecimal(Math.max(0, Number(amountMl) || 0));
+  const id = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
+  const key = `water:${dateKey}:${id}`;
+  if (serverMode) {
+    change([[key, safe]]);
+    return key;
+  }
+  try {
+    const raw = JSON.parse(localStorage.getItem("logical_water_by_date") || "{}");
+    raw[dateKey] = roundDecimal((Number(raw[dateKey]) || 0) + safe);
+    localStorage.setItem("logical_water_by_date", JSON.stringify(raw));
+  } catch {
+    // ignore
+  }
+  return key;
+}
+
+export function deleteWater(key: string, amountMl?: number): void {
+  if (serverMode) {
+    change([[key, null]]);
+    return;
+  }
+  const dateKey = key.split(":")[1];
+  if (!dateKey || amountMl == null) return;
+  try {
+    const raw = JSON.parse(localStorage.getItem("logical_water_by_date") || "{}");
+    raw[dateKey] = roundDecimal(Math.max(0, (Number(raw[dateKey]) || 0) - amountMl));
+    localStorage.setItem("logical_water_by_date", JSON.stringify(raw));
+  } catch {
+    // ignore
+  }
+}
+
+export function getWeights(): { date: string; weight: number }[] {
+  if (serverMode) {
+    return Object.entries(records())
+      .filter(([k]) => k.startsWith("weight:"))
+      .map(([k, v]) => ({ date: k.slice(7), weight: Number(v) }))
+      .sort((a, b) => b.date.localeCompare(a.date));
+  }
+  try {
+    const raw = JSON.parse(localStorage.getItem("logical_weights_by_date") || "{}") as Record<string, number>;
+    return Object.entries(raw)
+      .map(([date, weight]) => ({ date, weight: Number(weight) }))
+      .sort((a, b) => b.date.localeCompare(a.date));
+  } catch {
+    return [];
+  }
+}
+
+export function logWeight(dateKey: string, weight: number): void {
+  const safe = roundDecimal(Math.max(0.1, Number(weight) || 0));
+  if (serverMode) {
+    change([["weight:" + dateKey, safe]]);
+    return;
+  }
+  try {
+    const raw = JSON.parse(localStorage.getItem("logical_weights_by_date") || "{}");
+    raw[dateKey] = safe;
+    localStorage.setItem("logical_weights_by_date", JSON.stringify(raw));
+  } catch {
+    // ignore
+  }
+}
+
 export function deleteEntry(dateKey: string, id: number): FoodEntry | null {
   const map = getStorageMap();
   const current = map[dateKey] || [];
@@ -320,7 +450,7 @@ export function getTargets(date = formatDateKey()): Targets {
   if(serverMode) {
     const all=records();
     const key=Object.keys(all).filter(k=>k.startsWith('goal:') && k.slice(5)<=date).sort().pop();
-    return key ? all[key] : DEFAULT_TARGETS;
+    return key ? (all[key] as Targets) : DEFAULT_TARGETS;
   }
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.TARGETS);
@@ -341,7 +471,7 @@ export function saveTargets(targets: Targets,date=formatDateKey()): void {
 }
 
 export function getHealthSyncSettings(): HealthSyncSettings {
-  if(serverMode) return records().settings || DEFAULT_HEALTH_SYNC;
+  if(serverMode) return (records().settings as HealthSyncSettings | undefined) || DEFAULT_HEALTH_SYNC;
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.HEALTH_SYNC);
     if (!raw) return DEFAULT_HEALTH_SYNC;
@@ -412,7 +542,7 @@ export function loadDemoData(): void {
 export const DEFAULT_FAVORITE_MEALS: FoodEntry[] = [];
 
 export function getFavoriteMeals(): FoodEntry[] {
-  if(serverMode) return Object.entries(records()).filter(([k])=>k.startsWith('favorite:')).map(([,v])=>v);
+  if(serverMode) return Object.entries(records()).filter(([k])=>k.startsWith('favorite:')).map(([,v])=>v as FoodEntry);
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.FAVORITES);
     if (!raw) {
@@ -528,8 +658,8 @@ export function exportAllUserData(): UserDataBackup {
   return {
     version: 1,
     exportHistory: serverMode ? healthExports : undefined,
-    measurements:serverMode?Object.fromEntries(Object.entries(records()).filter(([k])=>/^(water|weight):/.test(k))):undefined,
-    goalHistory: serverMode ? Object.fromEntries(Object.entries(records()).filter(([key])=>key.startsWith("goal:"))) : undefined,
+    measurements:serverMode?Object.fromEntries(Object.entries(records()).filter(([k])=>/^(water|weight):/.test(k))) as Record<string,number>:undefined,
+    goalHistory: serverMode ? Object.fromEntries(Object.entries(records()).filter(([key])=>key.startsWith("goal:"))) as Record<string,Targets> : undefined,
     exportedAt: new Date().toISOString(),
     entries: getStorageMap(),
     targets: getTargets(),
@@ -578,7 +708,7 @@ export function importUserDataJSON(jsonString: string): boolean {
       saveHealthSyncSettings({ ...DEFAULT_HEALTH_SYNC, ...data.healthSettings });
     }
     if (Array.isArray(data.favorites)) {
-      const valid = data.favorites.map(normalizeEntry).filter((e): e is FoodEntry => e !== null);
+      const valid = (data.favorites as unknown[]).map(normalizeEntry).filter((e): e is FoodEntry => e !== null);
       localStorage.setItem(STORAGE_KEYS.FAVORITES, JSON.stringify(valid));
     }
     return true;

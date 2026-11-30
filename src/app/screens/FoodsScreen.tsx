@@ -34,6 +34,7 @@ export default function FoodsScreen({
   const [draft, setDraft] = useState<ModalMacros | null>(null);
   const [editing, setEditing] = useState<number>();
   const [builder,setBuilder] = useState<"recipe"|"meal"|null>(null);
+  const [confirmRemoveId, setConfirmRemoveId] = useState<number | null>(null);
   const [name, setName] = useState("");
   const [yieldCount, setYield] = useState("4");
   const [parts, setParts] = useState<MealComponent[]>([]);
@@ -234,14 +235,21 @@ export default function FoodsScreen({
               >
                 Edit
               </button>
-              <button
-                onClick={() => {
-                  if (confirm("Remove " + f.name + " from Foods?"))
-                    removeFavoriteMeal(f.id);
-                }}
-              >
-                Remove
-              </button>
+              {confirmRemoveId === f.id ? (
+                <>
+                  <button
+                    onClick={() => {
+                      removeFavoriteMeal(f.id);
+                      setConfirmRemoveId(null);
+                    }}
+                  >
+                    Confirm remove
+                  </button>
+                  <button onClick={() => setConfirmRemoveId(null)}>Cancel</button>
+                </>
+              ) : (
+                <button onClick={() => setConfirmRemoveId(f.id)}>Remove</button>
+              )}
             </div>
           </article>
         ))}

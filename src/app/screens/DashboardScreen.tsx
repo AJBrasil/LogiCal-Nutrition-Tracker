@@ -1,23 +1,29 @@
-import {scaleExtras} from "../services/nutrients";
-import {DiaryDetails} from "../components/NutritionDetails";
-import { change,syncLabel } from "../services/serverSync";
-import {formatDateKey,getEntriesForDate} from "../services/storageService";
-import {toast} from "sonner";
-import { useEffect, useRef, useState } from "react";
+import { scaleExtras } from "../services/nutrients";
+import { DiaryDetails } from "../components/NutritionDetails";
+import { syncLabel } from "../services/serverSync";
+import {
+  deleteEntriesBatch,
+  formatDateKey,
+  getEntriesForDate,
+  saveEntriesBatch,
+  updateEntry,
+} from "../services/storageService";
+import { toast } from "sonner";
+import { useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
   Heart,
   LayoutDashboard,
-  Mic,
-  Scan,
   Settings,
   Star,
   Trash2,
 } from "lucide-react";
 
 import EntryModal from "../components/EntryModal";
+import FoodSearchComposer from "../components/FoodSearchComposer";
 import TabBar from "../components/TabBar";
+import { useFoodSearch } from "../hooks/useFoodSearch";
 import { parseFoodNaturalLanguage } from "../services/foodParserService";
 import {
   FoodEntry,
@@ -212,60 +218,63 @@ export default function DashboardScreen({
     fat: 5,
     time: "morning",
   });
-  const [inputVal, setInputVal] = useState(()=>localStorage.getItem("logical.draft") || "");
-  type SearchMatch = Omit<ModalMacros, "time"> & {source:string;needsLabel?:boolean};
-  const [preview, setPreview] = useState<{query:string; matches:SearchMatch[]; failed:boolean} | null>(null);
-  const activeSearch = useRef<AbortController | null>(null);
-  const [products, setProducts] = useState<{query:string; matches:SearchMatch[]; loading:boolean; message:string} | null>(null);
-  useEffect(() => () => activeSearch.current?.abort(), []);
   const [manualEntry, setManualEntry] = useState(false);
-  const query = inputVal.trim();
-  const suggestionTimer = useRef<number | undefined>(undefined);
-  useEffect(() => {
-    if (query.length < 3 || showModal) return;
-    suggestionTimer.current = window.setTimeout(() => searchOpenFoods(true), 850);
-    return () => {
-      window.clearTimeout(suggestionTimer.current);
-      activeSearch.current?.abort();
-    };
-  }, [query, showModal]);
-  useEffect(() => {
-    if (!query || showModal) return;
-    const controller = new AbortController();
-    const timer = window.setTimeout(async () => {
-      let matches:SearchMatch[] = [];
-      let failed = false;
-      try {
-        const response = await fetch("/api/foods/search?q=" + encodeURIComponent(query), {signal:controller.signal});
-        if (!response.ok) throw Error("Food search unavailable");
-        const data = await response.json();
-        if (!Array.isArray(data)) throw Error("Invalid search response");
-        matches = data;
-      } catch {
-        failed = true;
-      }
-      if (controller.signal.aborted) return;
-      setPreview({query, matches, failed});
-    }, 220);
-    return () => {clearTimeout(timer); controller.abort();};
-  }, [query, showModal]);
-  const results = preview?.query === query ? preview : null;
-  const liveResults = products?.query === query ? products : null;
-  const visibleLocal = (results?.matches ?? []).filter(food =>
-    !food.barcode || !liveResults?.matches.some(product => product.barcode === food.barcode));
-  const localGroups = [
-    {title:"Saved foods and diary entries", foods:visibleLocal.filter(f => f.source === "Saved food" || f.source === "Diary")},
-    {title:"USDA everyday foods", foods:visibleLocal.filter(f => f.source === "USDA")},
-    {title:"Cached Open Food Facts products", foods:visibleLocal.filter(f => f.source === "Open Food Facts")},
-  ];
-  const [editing,setEditing]=useState<FoodEntry|null>(null);
-  const editEntry=(entry:FoodEntry)=>{setManualEntry(false);setEditing(entry);setModalData(entry);setShowModal(true);};
-  const prior=new Date(dateKey+"T12:00:00"); prior.setDate(prior.getDate()-1);
-  const breakfast=getEntriesForDate(formatDateKey(prior)).filter(e=>e.time==="morning");
-  const copyBreakfast=()=>{
-    const added=breakfast.map((entry,i)=>({...entry,id:Date.now()*1000+i,createdAt:new Date(dateKey+'T08:00:00').toISOString(),syncedToHealth:false}));
-    change(added.map(e=>[`meal:${dateKey}:${e.id}`,e]));
-    toast("Breakfast copied",{action:{label:"Undo",onClick:()=>change(added.map(e=>[`meal:${dateKey}:${e.id}`,null]))}});
+  const [editing, setEditing] = useState<FoodEntry | null>(null);
+
+  const handleQuickSelect = (item: Omit<ModalMacros, "time">, manual = false) => {
+    setManualEntry(manual);
+    setEditing(null);
+    const h = new Date().getHours();
+    const period: MealPeriod = h < 12 ? "morning" : h < 17 ? "afternoon" : "evening";
+    setModalData({
+      ...item,
+      name: item.name,
+      calories: item.calories,
+      protein: item.protein,
+      carbs: item.carbs,
+      fat: item.fat,
+      time: period,
+      servingSize: item.servingSize,
+      alias: item.alias,
+    });
+    setShowModal(true);
+  };
+
+  const {
+    inputVal,
+    query,
+    results,
+    liveResults,
+    localGroups,
+    updateInput,
+    clearInput,
+    searchOpenFoods,
+    openSearchResult,
+  } = useFoodSearch({
+    paused: showModal,
+    onSelectFood: handleQuickSelect,
+  });
+
+  const editEntry = (entry: FoodEntry) => {
+    setManualEntry(false);
+    setEditing(entry);
+    setModalData(entry);
+    setShowModal(true);
+  };
+  const prior = new Date(dateKey + "T12:00:00");
+  prior.setDate(prior.getDate() - 1);
+  const breakfast = getEntriesForDate(formatDateKey(prior)).filter((e) => e.time === "morning");
+  const copyBreakfast = () => {
+    const added = breakfast.map((entry, i) => ({
+      ...entry,
+      id: Date.now() * 1000 + i,
+      createdAt: new Date(dateKey + "T08:00:00").toISOString(),
+      syncedToHealth: false,
+    }));
+    saveEntriesBatch(dateKey, added);
+    toast("Breakfast copied", {
+      action: { label: "Undo", onClick: () => deleteEntriesBatch(dateKey, added.map((e) => e.id)) },
+    });
   };
 
   const totals = getDailyTotals(entries);
@@ -275,9 +284,10 @@ export default function DashboardScreen({
   const displayDate = formatDisplayDate(dateKey);
 
   const handleInputSubmit = (text: string) => {
-    if (!text.trim()) return; setEditing(null);
+    if (!text.trim()) return;
+    setEditing(null);
 
-    const parsed = parseFoodNaturalLanguage(text,getFavoriteMeals());
+    const parsed = parseFoodNaturalLanguage(text, getFavoriteMeals());
     setManualEntry(parsed.confidence === "unmatched");
     const h = new Date().getHours();
     const period: MealPeriod = h < 12 ? "morning" : h < 17 ? "afternoon" : "evening";
@@ -294,70 +304,12 @@ export default function DashboardScreen({
     setShowModal(true);
   };
 
-  async function searchOpenFoods(suggest = false) {
-    if (!query) return;
-    window.clearTimeout(suggestionTimer.current);
-    activeSearch.current?.abort();
-    const controller = new AbortController();
-    activeSearch.current = controller;
-    setProducts({query,matches:[],loading:true,message:"Searching Open Food Facts…"});
-    try {
-      const response = await fetch("/api/foods/products?q=" + encodeURIComponent(query) + (suggest ? "&mode=suggest" : ""), {signal:controller.signal});
-      const data = await response.json();
-      if (!response.ok || !Array.isArray(data)) throw Error(data.error || "Open Food Facts is unavailable.");
-      if (!controller.signal.aborted) setProducts({query,matches:data,loading:false,
-        message:data.length ? "Open Food Facts products" : "No matching Open Food Facts products."});
-    } catch (error) {
-      if (!controller.signal.aborted) setProducts({query,matches:[],loading:false,message:error.message || "Product search failed."});
-    }
-  }
-
-  async function openSearchResult(match:SearchMatch) {
-    const {source,needsLabel,...food} = match;
-    if (!needsLabel) return handleQuickSelect(food);
-    activeSearch.current?.abort();
-    const controller = new AbortController();
-    activeSearch.current = controller;
-    setProducts(prev => prev && {...prev,message:"Loading nutrition label…"});
-    try {
-      const response = await fetch("/api/foods/label?code="+encodeURIComponent(food.barcode),{signal:controller.signal});
-      if (!response.ok) throw Error();
-      const {source:labelSource,...label} = await response.json();
-      if (!controller.signal.aborted) handleQuickSelect(label);
-    } catch {
-      if (controller.signal.aborted) return;
-      handleQuickSelect({...food,calories:0,protein:0,carbs:0,fat:0});
-      setManualEntry(true);
-      toast("Nutrition label unavailable. Enter values from the package to log this food.");
-    } finally {
-      if (!controller.signal.aborted) setProducts(prev => prev && {...prev,message:"Open Food Facts products"});
-    }
-  }
-
   const favorites = getFavoriteMeals();
   const recents = getRecentMeals(4);
   const quickItems = [
     ...favorites,
     ...recents.filter((r) => !favorites.some((f) => f.name.toLowerCase() === r.name.toLowerCase())),
   ].slice(0, 8);
-
-  const handleQuickSelect = (item: Omit<ModalMacros,"time">) => {
-    setManualEntry(false);
-    setEditing(null);
-    const h = new Date().getHours();
-    const period: MealPeriod = h < 12 ? "morning" : h < 17 ? "afternoon" : "evening";
-    setModalData({
-      ...item,
-      name: item.name,
-      calories: item.calories,
-      protein: item.protein,
-      carbs: item.carbs,
-      fat: item.fat,
-      time: period,
-      servingSize: item.servingSize, alias:item.alias,
-    });
-    setShowModal(true);
-  };
 
   const morning = entries.filter((e) => e.time === "morning");
   const afternoon = entries.filter((e) => e.time === "afternoon");
@@ -529,58 +481,21 @@ export default function DashboardScreen({
         </div>
       )}
 
-      <div
-        className="diary-compose px-4 pt-1 pb-2 shrink-0"
-        style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}
-      >
-        <div className="flex items-center gap-2 rounded-xl px-4 py-3" style={{ background: "#1A1A22" }}>
-          <input
-            aria-label="Search for food"
-            value={inputVal}
-            onChange={(e) => {activeSearch.current?.abort();setProducts(null);setInputVal(e.target.value);localStorage.setItem("logical.draft",e.target.value);}}
-            onKeyDown={e => {if (e.key === "Enter" && !e.nativeEvent.isComposing) {e.preventDefault();void searchOpenFoods();}}}
-            placeholder="Search foods or brands…"
-            className="flex-1 bg-transparent text-foreground text-[13px] outline-none placeholder:text-muted-foreground min-w-0"
-            style={{ fontFamily: "Inter, sans-serif" }}
-          />
-          <button
-            onClick={onOpenVoice}
-            className="text-muted-foreground hover:text-[#00D98A] transition-colors shrink-0 ml-1 p-1"
-            title="Voice food logging"
-          >
-            <Mic size={18} />
-          </button>
-          <button
-            onClick={onOpenScanner}
-            className="text-muted-foreground hover:text-[#00D98A] transition-colors shrink-0 p-1"
-            title="Scan barcode"
-          >
-            <Scan size={18} />
-          </button>
-        </div>
-        {query && !showModal && <div className="food-results" aria-label="Food search results">
-          {(!results || results.failed || !results.matches.length) && <p role="status">
-            {!results ? "Searching foods…" : results.failed ? "Database unavailable. You can still enter a meal." : "No local matches."}
-          </p>}
-          {localGroups.filter(group => group.foods.length > 0).map(({title,foods}) => <section key={title}>
-            <h3>{title}</h3>
-            {foods.map(({source, ...food}) => <button type="button" key={food.fdcId || food.name} onClick={()=>handleQuickSelect(food)}>
-              <span><strong>{food.name}</strong><small>{source === "Saved food" || source === "Diary" ? source+" · " : ""}{food.servings && food.servings !== 1 ? roundDecimal(food.servings)+" × " : ""}{food.servingSize || "1 logged portion"}</small></span>
-              <span>{roundDecimal(food.calories)} kcal</span>
-            </button>)}
-          </section>)}
-          {query.length < 3 && <p>Type at least 3 characters to search Open Food Facts.</p>}
-          {liveResults && liveResults.message !== "Open Food Facts products" && <p role="status">{liveResults.message}</p>}
-          {!!liveResults?.matches.length && <section>
-            <h3>Live Open Food Facts products</h3>
-            {liveResults.matches.map(food => <button type="button" key={food.barcode} onClick={()=>openSearchResult(food)}>
-              <span><strong>{food.name}</strong><small>{food.servingSize || "Packaged product"}</small></span><span>{food.needsLabel ? "View label" : roundDecimal(food.calories)+" kcal"}</span>
-            </button>)}
-            <a href="https://openfoodfacts.org" target="_blank" rel="noreferrer" className="px-3 underline text-xs">Data from Open Food Facts (ODbL)</a>
-          </section>}
-          <button type="button" onClick={()=>handleInputSubmit(query)}><span><strong>Quick Add</strong><small>Create an editable entry from “{query}”</small></span></button>
-        </div>}
-      </div>
+      <FoodSearchComposer
+        inputVal={inputVal}
+        query={query}
+        showResults={!showModal}
+        results={results}
+        liveResults={liveResults}
+        localGroups={localGroups}
+        onInputChange={updateInput}
+        onSubmitSearch={() => void searchOpenFoods()}
+        onOpenVoice={onOpenVoice}
+        onOpenScanner={onOpenScanner}
+        onSelectLocal={handleQuickSelect}
+        onSelectLive={(food) => void openSearchResult(food)}
+        onQuickAdd={handleInputSubmit}
+      />
 
       <TabBar activeScreen="dashboard" onTabChange={onTabChange} />
 
@@ -590,11 +505,10 @@ export default function DashboardScreen({
           initialData={modalData}
           onClose={() => setShowModal(false)}
           onLog={(item) => {
-            if(editing) change([[`meal:${dateKey}:${editing.id}`,{...editing,...item}]]);
+            if (editing) updateEntry(dateKey, { ...editing, ...item });
             else onLogEntry(item);
-            localStorage.removeItem("logical.draft");
+            clearInput();
             setShowModal(false);
-            setInputVal("");
           }}
         />
       )}
